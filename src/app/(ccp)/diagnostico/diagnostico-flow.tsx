@@ -126,11 +126,11 @@ export function DiagnosticoFlow() {
     loadGsapWhenIdle().catch(() => {});
   }, []);
 
-  /** Aplica un paso del flujo y manda sus eventos (diagnostic_start, diagnostic_complete), con los nombres de siempre. */
+  /** Aplica un paso del flujo y manda sus eventos (diagnostic_start, diagnostic_step, diagnostic_complete). */
   const aplicar = (r: { estado: EstadoFlujo; eventos: EventoFlujo[] }) => {
     flujoRef.current = r.estado;
     setFlujo(r.estado);
-    r.eventos.forEach((ev) => track(ev));
+    r.eventos.forEach((ev) => track(ev.event, ev.event === "diagnostic_step" ? { step: ev.step } : {}));
     return r.estado;
   };
 

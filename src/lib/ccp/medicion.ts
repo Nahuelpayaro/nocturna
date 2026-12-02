@@ -3,8 +3,19 @@
 // secciones 1, 2, 3, 5 y 6. Nada personal pasa por acá: solo UTM, fbclid (sí/no) y referrer.
 // Sin imports a propósito: node --test lo carga directo (sintaxis TypeScript borrable).
 
-export const EVENTOS = ["funnel_visit", "diagnostic_start", "diagnostic_complete", "waitlist_signup"] as const;
+export const EVENTOS = ["funnel_visit", "diagnostic_start", "diagnostic_complete", "waitlist_signup", "diagnostic_step"] as const;
 export type Evento = (typeof EVENTOS)[number];
+
+/** Nombre de cada evento en el píxel de Meta. diagnostic_step no tiene: va solo al conteo propio (Growth, 01/12). */
+export const EVENTO_PIXEL: Partial<Record<Evento, string>> = {
+  funnel_visit: "PageView",
+  diagnostic_start: "DiagnosticStart",
+  diagnostic_complete: "DiagnosticComplete",
+  waitlist_signup: "Lead",
+};
+
+/** Preguntas del diagnóstico por pasos (propiedad step de diagnostic_step). */
+export const PASOS_DIAGNOSTICO = 5;
 
 /** Primeras páginas del embudo (propiedad entry_page de funnel_visit). */
 export const PAGINAS_EMBUDO = ["/", "/diagnostico"] as const;
@@ -24,6 +35,8 @@ export type EventoRow = Atribucion & {
   session_id: string;
   entry_page: string | null;
   event_id: string | null;
+  /** 1 a 5 en diagnostic_step; null en los demás. */
+  step: number | null;
   interno: boolean;
 };
 
@@ -34,7 +47,7 @@ export const CLAVES = {
   atribucion: "ccp_atribucion",
   interno: "ccp_interno",
   sesion: "ccp_sesion",
-  evento: (e: Evento) => `ccp_evento_${e}`,
+  evento: (e: Evento, step?: number) => `ccp_evento_${e}${step ? `_${step}` : ""}`,
 } as const;
 
 const VIGENCIA_MS = 30 * 24 * 60 * 60 * 1000;
@@ -155,15 +168,15 @@ export function idDeSesion(sesion: Almacen, nuevoId: () => string): string {
   return id;
 }
 
-/** true solo la primera vez que se pide el evento en esta sesión. */
-export function primeraVezEnSesion(sesion: Almacen, evento: Evento): boolean {
-  const clave = CLAVES.evento(evento);
+/** true solo la primera vez que se pide el evento (y el paso, en diagnostic_step) en esta sesión. */
+export function primeraVezEnSesion(sesion: Almacen, evento: Evento, step?: number): boolean {
+  const clave = CLAVES.evento(evento, step);
   if (leer(sesion, clave)) return false;
   escribir(sesion, clave, "1");
   return true;
 }
 
-const CAMPOS_EVENTO = new Set(["event", "session_id", "entry_page", "event_id", "utm_source", "utm_medium", "utm_campaign", "utm_content", "fbclid", "referrer", "interno"]);
+const CAMPOS_EVENTO = new Set(["event", "session_id", "entry_page", "event_id", "utm_source", "utm_medium", "utm_campaign", "utm_content", "fbclid", "referrer", "interno", "step"]);
 const UTM = ["utm_source", "utm_medium", "utm_campaign", "utm_content"] as const;
 
 /** Valida el cuerpo que llega a /api/ccp/evento. Rechaza campos de más: nada personal entra por acá. */
@@ -184,6 +197,9 @@ export function validarEvento(raw: unknown): { ok: true; evento: EventoRow } | {
   const conId = event === "waitlist_signup";
   const eventId = o.event_id ?? null;
   if (conId ? !esUuid(eventId) : eventId !== null) return { ok: false };
+  const conPaso = event === "diagnostic_step";
+  const step = o.step ?? null;
+  if (conPaso ? !(typeof step === "number" && Number.isInteger(step) && step >= 1 && step <= PASOS_DIAGNOSTICO) : step !== null) return { ok: false };
 
   return {
     ok: true,
@@ -194,6 +210,7 @@ export function validarEvento(raw: unknown): { ok: true; evento: EventoRow } | {
       interno: o.interno === true,
       entry_page: entry as string | null,
       event_id: eventId === null ? null : (eventId as string).toLowerCase(),
+      step: step as number | null,
     },
   };
 }
