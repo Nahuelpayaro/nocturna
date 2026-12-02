@@ -74,6 +74,13 @@ test("con SUPABASE_URL y la clave se usa Supabase; sin ellas, memoria salvo en p
   assert.equal(w.elegirBackend({ SUPABASE_SERVICE_ROLE_KEY: "k", VERCEL_ENV: "production" }), "sin-config");
 });
 
+test("las vistas previas de Vercel nunca escriben en Supabase, aunque tengan las claves: no ensucian el conteo ni la lista", () => {
+  const conf = { SUPABASE_URL: "https://abc.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "k" };
+  assert.equal(w.elegirBackend({ ...conf, VERCEL_ENV: "preview" }), "memoria");
+  assert.equal(w.elegirBackend({ ...conf, VERCEL_ENV: "development" }), "memoria");
+  assert.equal(w.elegirBackend({ ...conf, VERCEL_ENV: "production" }), "supabase");
+});
+
 function storeEspia(resultado: "ok" | "duplicate" = "ok") {
   const marcados: string[] = [];
   const store = {
