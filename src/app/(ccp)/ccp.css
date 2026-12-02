@@ -552,3 +552,35 @@
   .nc-btn:hover .nc-icon, .nc-btn:focus-visible .nc-icon { transform: none; }
   .nc-nudge .nc-icon, .nc-field.is-error .nc-field__helper, .nc-status.is-error { animation: none; }
 }
+
+/* ---------- /diagnostico por pasos (DISENO-PASOS.md) ---------- */
+.nc-pasos.nc-section { padding-top: var(--space-24); }
+.nc-pasos__col { display: flex; flex-direction: column; width: 100%; max-width: 560px; }
+.nc-pasos__col.is-locked .nc-paso { pointer-events: none; }
+.nc-pasos__intro { margin-bottom: var(--space-8); }
+.nc-pasos__nav { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
+/* Zona táctil de 48 × 48 px sin cambiar el aspecto del link. */
+.nc-pasos__volver { position: relative; align-self: center; }
+.nc-pasos__volver::before { content: ""; position: absolute; inset: -14px -12px; }
+.nc-pasos__barra { display: flex; gap: var(--space-4); }
+.nc-pasos__seg { position: relative; flex: 1; height: 4px; background: var(--color-border); border-radius: var(--radius-none); overflow: hidden; }
+.nc-pasos__seg::after { content: ""; position: absolute; inset: 0; background: var(--color-accent); transform: scaleX(0); transform-origin: left center; transition: transform 300ms var(--ease-brand); }
+.nc-pasos__seg.is-done::after { transform: scaleX(1); }
+.nc-paso { margin-top: var(--space-24); }
+.nc-paso--entrada { margin-top: var(--space-16); }
+.nc-paso__titulo { text-wrap: balance; }
+.nc-paso__titulo:focus { outline: none; }
+.nc-paso__ayuda { margin-top: var(--space-8); }
+.nc-paso .nc-radiogroup { margin-top: var(--space-16); }
+.nc-paso__opciones { display: flex; flex-direction: column; gap: var(--space-8); }
+.nc-paso__opciones .nc-radiocard { max-width: none; min-height: 56px; justify-content: center; padding: var(--space-16) var(--space-24); }
+.nc-paso__opciones .nc-radiocard__title, .nc-paso__escala .nc-radiocard__title { font-size: var(--text-label-l); font-weight: 500; line-height: 1.2; }
+.nc-paso__escala .nc-radiocard { max-width: none; min-height: 52px; justify-content: center; }
+.nc-paso__extremos { display: flex; justify-content: space-between; margin-top: var(--space-8); }
+.nc-paso__fundido { animation: nc-fundido 120ms var(--ease-brand); }
+.nc-pasos__promesa { margin-top: var(--space-24); }
+@keyframes nc-fundido { from { opacity: 0; } to { opacity: 1; } }
+@media (hover: hover) { .nc-paso .nc-radiocard:hover { background: var(--color-bg-subtle); } .nc-paso .nc-radiocard.is-selected:hover { background: var(--color-accent-soft); } }
+@media (max-width: 379px) { .nc-paso__escala { gap: var(--space-4); } }
+@media (min-width: 768px) { .nc-pasos__col { margin-inline: auto; } }
+@media (prefers-reduced-motion: reduce) { .nc-pasos__seg::after { transition: none; } .nc-paso__fundido { animation: none; } }

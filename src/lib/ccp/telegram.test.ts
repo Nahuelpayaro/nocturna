@@ -61,6 +61,19 @@ test("fuera de producción va con [VISTA PREVIA]; interno y corrección se marca
   assert.ok(lineas.includes("Anuncio (utm_content): sin dato"));
 });
 
+test("diagnóstico por pasos: 1,5 operaciones y \"prefiero no decirlo\" sin montos", () => {
+  const lineas = t
+    .mensajeInscripto(
+      { ...registro, answers: { ...registro.answers, operacionesMes: 1.5, comision: null }, result: { valorConsulta: null, expuestas: 80, escala: null } },
+      { produccion: true },
+    )
+    .split("\n");
+  assert.ok(lineas.includes("Operaciones por mes: 1,5"));
+  assert.ok(lineas.includes("Le queda por operación: prefirió no decirlo"));
+  assert.ok(lineas.includes("- Cada consulta vale sin dato (no dijo el monto)"));
+  assert.ok(lineas.includes("- Cada 10 % recuperado: sin dato"));
+});
+
 function fetchFalso(respuesta: () => Promise<Response>) {
   const llamadas: Array<{ url: string; init: RequestInit }> = [];
   const f = async (url: string | URL | Request, init?: RequestInit) => {
