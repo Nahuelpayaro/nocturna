@@ -554,6 +554,12 @@
 }
 
 /* ---------- /diagnostico por pasos (DISENO-PASOS.md) ---------- */
+/* Las preguntas ocupan al menos el alto visible más chico (svh: con las barras del navegador de Instagram
+   a la vista; no cambia al hacer scroll, a diferencia de dvh). Así el pie queda fuera de la pantalla y no
+   salta cuando una pregunta es más corta que otra ni cuando aparece el resultado. */
+.nc-pasos.nc-section { min-height: 100vh; min-height: 100svh; }
+/* Toque: sin el resaltado gris del navegador ni la espera del doble toque para hacer zoom. */
+.nc-diag-page .nc-radiocard, .nc-diag-page .nc-link--button, .nc-diag-page .nc-btn { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .nc-pasos.nc-section { padding-top: var(--space-24); }
 .nc-pasos__col { display: flex; flex-direction: column; width: 100%; max-width: 560px; }
 .nc-pasos__col.is-locked .nc-paso { pointer-events: none; }

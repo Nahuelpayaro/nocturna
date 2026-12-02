@@ -126,6 +126,7 @@ export function DiagnosticoFlow() {
     loadGsapWhenIdle().catch(() => {});
   }, []);
 
+
   /** Aplica un paso del flujo y manda sus eventos (diagnostic_start, diagnostic_step, diagnostic_complete). */
   const aplicar = (r: { estado: EstadoFlujo; eventos: EventoFlujo[] }) => {
     flujoRef.current = r.estado;
@@ -155,6 +156,20 @@ export function DiagnosticoFlow() {
     setBloqueado(true);
     salirPaso(pasoRef.current, { dir, alResultado: e.paso === RESULTADO, listo: () => cambiarPaso(dir) });
   };
+
+  // Un toque en la pregunta 1 antes de que la página estuviera lista (lo guarda el script de page.tsx):
+  // se aplica ahora, como si hubiera llegado recién. Sin esto, en un celular lento se perdía.
+  useEffect(() => {
+    const w = window as Window & { __ccpHidratado?: boolean; __ccpPrimerToque?: string };
+    w.__ccpHidratado = true;
+    const v = w.__ccpPrimerToque;
+    delete w.__ccpPrimerToque;
+    if (v === undefined) return;
+    const t = setTimeout(() => transicion(avanzar(flujoRef.current, "respondeATiempo", Number(v)), 1), 0);
+    return () => clearTimeout(t);
+    // Solo al hidratar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Entrada del paso nuevo, antes del primer cuadro: así no se ve un salto.
   useLayoutEffect(() => {
