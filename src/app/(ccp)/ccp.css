@@ -563,7 +563,7 @@
 .nc-pasos__volver { position: relative; align-self: center; }
 .nc-pasos__volver::before { content: ""; position: absolute; inset: -14px -12px; }
 .nc-pasos__barra { display: flex; gap: var(--space-4); }
-.nc-pasos__seg { position: relative; flex: 1; height: 4px; background: var(--color-border); border-radius: var(--radius-none); overflow: hidden; }
+.nc-pasos__seg { position: relative; flex: 1; height: 4px; background: var(--color-border-muted); border-radius: var(--radius-none); overflow: hidden; }
 .nc-pasos__seg::after { content: ""; position: absolute; inset: 0; background: var(--color-accent); transform: scaleX(0); transform-origin: left center; transition: transform 300ms var(--ease-brand); }
 .nc-pasos__seg.is-done::after { transform: scaleX(1); }
 .nc-paso { margin-top: var(--space-24); }

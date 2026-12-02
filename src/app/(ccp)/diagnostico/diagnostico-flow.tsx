@@ -49,7 +49,7 @@ const PREGUNTAS: Record<CampoPaso, Pregunta> = {
   consultas: { titulo: "¿cuántas consultas te llegan por mes?", ayuda: "sumando whatsapp, instagram, portales y llamadas." },
   visitas: { titulo: "¿cuántas visitas hacen por mes?", ayuda: "visitas a propiedades, de todo el equipo." },
   operaciones: { titulo: "¿cuántas operaciones cierran por mes?", ayuda: "ventas y alquileres, juntas." },
-  comision: { titulo: "¿cuánto te queda en promedio por operación?", ayuda: "lo usamos solo para calcular cuánto vale una consulta. para ver el resultado no te pedimos nombre ni teléfono." },
+  comision: { titulo: "¿cuánto te queda en promedio por operación?", ayuda: "lo usamos para calcular cuánto vale una consulta. para ver el resultado no te pedimos nombre ni teléfono." },
 };
 
 const RANGOS_DE: Record<"consultas" | "visitas" | "operaciones", Rango[]> = { consultas: CONSULTAS, visitas: VISITAS, operaciones: OPERACIONES };
@@ -347,7 +347,7 @@ export function DiagnosticoFlow() {
             </div>
             {i === 0 ? (
               <div className="nc-pasos__promesa">
-                <FeatureItem>sin dejar tus datos.</FeatureItem>
+                <FeatureItem>ves el resultado sin dejar tus datos.</FeatureItem>
               </div>
             ) : null}
           </div>
