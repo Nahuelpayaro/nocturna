@@ -107,13 +107,14 @@ export function createSupabaseWaitlistStore(pg: Postgrest): WaitlistStore {
 export function createSupabaseEventStore(pg: Postgrest): EventStore {
   return {
     async add(evento) {
-      const q = new URLSearchParams({ on_conflict: "session_id,event" });
+      // Requiere la migración de diagnostic_step: única por (session_id, event, step).
+      const q = new URLSearchParams({ on_conflict: "session_id,event,step" });
       const res = await pg("POST", `ccp_events?${q}`, { body: evento, prefer: "resolution=ignore-duplicates,return=minimal" });
       // 409: el mismo evento de la misma sesión ya estaba contado.
       if (!res.ok && res.status !== 409) throw new SupabaseError(res.status, await codigo(res));
     },
     async conteo() {
-      const q = new URLSearchParams({ select: "day,utm_content,event,count", order: "day.asc,utm_content.asc,event.asc" });
+      const q = new URLSearchParams({ select: "day,utm_content,event,step,count", order: "day.asc,utm_content.asc,event.asc,step.asc" });
       const res = await pg("GET", `ccp_daily_counts?${q}`);
       if (!res.ok) throw new SupabaseError(res.status, await codigo(res));
       return (await res.json()) as FilaConteo[];

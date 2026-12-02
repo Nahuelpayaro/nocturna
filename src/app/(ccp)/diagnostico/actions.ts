@@ -1,7 +1,8 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { calcularDiagnostico, validarDiagnostico, validarInscripcion, type CampoDiagnostico, type CampoInscripcion, type DiagnosticoInput } from "@/lib/ccp/diagnostico";
+import { calcularDiagnostico, respuestasDesdeSeleccion, validarInscripcion, type CampoInscripcion, type Seleccion } from "@/lib/ccp/diagnostico";
+import { RANGOS } from "@/lib/ccp/diagnostico-rangos";
 import { sanearAtribucion } from "@/lib/ccp/medicion";
 import { errorParaLog, guardarInscripto } from "@/lib/ccp/servidor";
 import { isoBuenosAires, type WaitlistRecord } from "@/lib/ccp/waitlist-store";
@@ -12,7 +13,8 @@ export type JoinWaitlistInput = {
   whatsapp: string;
   mail: string;
   acepta: boolean;
-  respuestas: DiagnosticoInput;
+  /** Los botones elegidos en los 5 pasos; el servidor los vuelve a pasar por los rangos. */
+  respuestas: Seleccion;
   /** Primer toque guardado en el navegador (UTM, fbclid sí/no, referrer). Se sanea acá. */
   atribucion: unknown;
   /** Navegador del equipo (?interno=1). */
@@ -23,41 +25,28 @@ export type JoinWaitlistInput = {
 
 export type JoinWaitlistResult =
   | { ok: true; id: string }
-  | { ok: false; reason: "duplicate" | "invalid" | "error"; fieldErrors?: Partial<Record<CampoInscripcion | CampoDiagnostico, string>> };
+  | { ok: false; reason: "duplicate" | "invalid" | "error"; fieldErrors?: Partial<Record<CampoInscripcion, string>> };
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
+const redondo = (n: number | null) => (n === null ? null : Math.round(n));
 
 /** Anota al dueño en la lista de espera. Vuelve a validar y a calcular todo: no confía en el cliente. */
 export async function joinWaitlist(input: JoinWaitlistInput): Promise<JoinWaitlistResult> {
   try {
     const raw = (input ?? {}) as Partial<JoinWaitlistInput>;
-    const r = (raw.respuestas ?? {}) as Partial<DiagnosticoInput>;
-    const diagnostico = validarDiagnostico({
-      consultas: str(r.consultas),
-      periodo: str(r.periodo),
-      visitas: str(r.visitas),
-      operaciones: str(r.operaciones),
-      comision: str(r.comision),
-      moneda: str(r.moneda),
-      respondeATiempo: str(r.respondeATiempo),
-    });
+    const a = respuestasDesdeSeleccion((raw.respuestas ?? null) as Seleccion, RANGOS);
     const inscripcion = validarInscripcion({ nombre: str(raw.nombre), inmobiliaria: str(raw.inmobiliaria), whatsapp: str(raw.whatsapp), mail: str(raw.mail), acepta: raw.acepta === true });
-    if (!diagnostico.ok || !inscripcion.ok) {
-      return {
-        ok: false,
-        reason: "invalid",
-        fieldErrors: { ...(diagnostico.ok ? {} : diagnostico.errores), ...(inscripcion.ok ? {} : inscripcion.errores) },
-      };
+    if (!a || !inscripcion.ok) {
+      return { ok: false, reason: "invalid", fieldErrors: inscripcion.ok ? {} : inscripcion.errores };
     }
 
-    const a = diagnostico.respuestas;
     const result = calcularDiagnostico(a);
     const record: WaitlistRecord = {
       id: randomUUID(),
       createdAt: isoBuenosAires(new Date()),
       ...inscripcion.datos,
       answers: { ...a },
-      result: { valorConsulta: Math.round(result.valorConsulta), expuestas: Math.round(result.expuestas), escala: Math.round(result.escala) },
+      result: { valorConsulta: redondo(result.valorConsulta), expuestas: Math.round(result.expuestas), escala: redondo(result.escala) },
       ...sanearAtribucion(raw.atribucion),
       interno: raw.interno === true,
     };

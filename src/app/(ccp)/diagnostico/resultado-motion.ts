@@ -70,7 +70,7 @@ export function animarResultado(section: HTMLElement | null, moneda: Moneda) {
     const num = card.querySelector<HTMLElement>("[data-count]");
     if (num) {
       const to = Number(num.dataset.count);
-      const fmt = num.dataset.fmt === "int" ? (v: number) => String(Math.round(v)) : (v: number) => formatMonto(Math.round(v), moneda);
+      const fmt = num.dataset.fmt === "int" ? (v: number) => Math.round(v).toLocaleString("es-AR") : (v: number) => formatMonto(Math.round(v), moneda);
       const o = { v: 0 };
       num.textContent = fmt(0);
       tl.to(o, { v: to, duration: 0.9, ease: EASE.count, onUpdate: () => { num.textContent = fmt(o.v); }, onComplete: () => { num.textContent = fmt(to); } }, at);

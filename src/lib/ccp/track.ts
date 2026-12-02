@@ -1,11 +1,11 @@
 // Medición de la landing de CCP en el navegador (EVENTOS-LANDING, secciones 1, 2, 3, 5 y 6).
 // Cada evento sale una vez por sesión al conteo propio (/api/ccp/evento) y, si corresponde, al píxel.
-// Nunca datos personales: los props aceptan solo entry_page y event_id (id del registro).
-import { actualizarInterno, idDeSesion, memoriaStorage, PAGINAS_EMBUDO, primeraVezEnSesion, resolverAtribucion, type Almacen, type Atribucion, type Evento } from "./medicion";
+// Nunca datos personales: los props aceptan solo entry_page, event_id (id del registro) y step (paso del diagnóstico).
+import { actualizarInterno, EVENTO_PIXEL, idDeSesion, memoriaStorage, PAGINAS_EMBUDO, primeraVezEnSesion, resolverAtribucion, type Almacen, type Atribucion, type Evento } from "./medicion";
 
 export type TrackEvent = Evento;
 
-export type TrackProps = { entry_page?: string; event_id?: string };
+export type TrackProps = { entry_page?: string; event_id?: string; step?: number };
 
 type Contexto = { atribucion: Atribucion; interno: boolean; sesion: Almacen; sessionId: string };
 
@@ -107,11 +107,14 @@ function fbq(...args: unknown[]) {
 }
 
 function alPixel(event: Evento, a: Atribucion, props: TrackProps) {
+  // diagnostic_step no tiene nombre en el píxel: queda solo en el conteo propio.
+  const nombre = EVENTO_PIXEL[event];
+  if (!nombre) return;
   const utm = { utm_source: a.utm_source, utm_medium: a.utm_medium, utm_campaign: a.utm_campaign, utm_content: a.utm_content };
-  if (event === "funnel_visit") fbq("track", "PageView");
-  else if (event === "diagnostic_start") fbq("trackCustom", "DiagnosticStart", utm);
-  else if (event === "diagnostic_complete") fbq("trackCustom", "DiagnosticComplete", utm);
-  else if (event === "waitlist_signup" && props.event_id) fbq("track", "Lead", utm, { eventID: props.event_id });
+  if (event === "funnel_visit") fbq("track", nombre);
+  else if (event === "waitlist_signup") {
+    if (props.event_id) fbq("track", nombre, utm, { eventID: props.event_id });
+  } else fbq("trackCustom", nombre, utm);
 }
 
 /* ---------- Eventos ---------- */
@@ -132,7 +135,8 @@ export function track(event: TrackEvent, props: TrackProps = {}): void {
   if (!c) return;
   if (event === "funnel_visit" && !esPaginaEmbudo(props.entry_page ?? "")) return;
   if (event === "waitlist_signup" && !props.event_id) return;
-  if (!primeraVezEnSesion(c.sesion, event)) return;
+  if (event === "diagnostic_step" && !props.step) return;
+  if (!primeraVezEnSesion(c.sesion, event, event === "diagnostic_step" ? props.step : undefined)) return;
   enviar(
     JSON.stringify({
       event,
@@ -141,6 +145,7 @@ export function track(event: TrackEvent, props: TrackProps = {}): void {
       interno: c.interno,
       ...(event === "funnel_visit" ? { entry_page: props.entry_page } : {}),
       ...(event === "waitlist_signup" ? { event_id: props.event_id } : {}),
+      ...(event === "diagnostic_step" ? { step: props.step } : {}),
     }),
   );
   alPixel(event, c.atribucion, props);

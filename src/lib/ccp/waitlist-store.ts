@@ -1,7 +1,7 @@
 // Guardado de la lista de espera: la interfaz, el guardado en memoria (se pierde al reiniciar el
 // servidor), la elección entre Supabase y memoria, y el aviso después de guardar.
 // Supabase está en supabase.ts y la conexión con las variables de entorno en servidor.ts.
-import type { Moneda, Resultado } from "./diagnostico";
+import type { Respuestas, Resultado } from "./diagnostico";
 
 export type WaitlistRecord = {
   id: string;
@@ -13,7 +13,8 @@ export type WaitlistRecord = {
   whatsapp: string;
   /** Opcional, en minúsculas; null si no lo dejó. Nunca sale al píxel ni a la analítica. */
   mail: string | null;
-  answers: { consultasMes: number; visitasMes: number; operacionesMes: number; comision: number; moneda: Moneda; respondeATiempo: number };
+  /** operacionesMes puede ser 1,5 (rango "1 o 2"); comision es null si prefirió no decirlo. */
+  answers: Respuestas;
   result: Resultado;
   utm_source: string | null;
   utm_medium: string | null;
@@ -66,10 +67,13 @@ export function createMemoryStore(): WaitlistStore {
 type EnvGuardado = { SUPABASE_URL?: string; SUPABASE_SERVICE_ROLE_KEY?: string; VERCEL_ENV?: string };
 
 /**
- * Supabase si están la URL y la clave. Si faltan: memoria en local y en vistas previas, pero en
+ * Vistas previas de Vercel: siempre memoria. Si no, Supabase si están la URL y la clave. Si faltan: memoria en local, pero en
  * producción "sin-config", para que la inscripción falle a la vista y no se pierda en memoria.
  */
 export function elegirBackend(env: EnvGuardado): "supabase" | "memoria" | "sin-config" {
+  // Las vistas previas tienen las mismas claves que producción: en memoria, para que una prueba no
+  // sume visitas, diagnósticos ni inscriptos al conteo y a la lista reales.
+  if (env.VERCEL_ENV && env.VERCEL_ENV !== "production") return "memoria";
   if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) return "supabase";
   return env.VERCEL_ENV === "production" ? "sin-config" : "memoria";
 }

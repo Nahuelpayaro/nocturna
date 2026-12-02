@@ -238,12 +238,25 @@ export type RadioCardProps = {
   title: ReactNode;
   description?: ReactNode;
   disabled?: boolean;
+  /** Elegir y seguir: toque o clic (también sobre la opción ya elegida), o Enter / espacio.
+     Las flechas del teclado solo cambian la opción (onChange), sin seguir. */
+  onPick?: (value: string) => void;
 };
 
-export function RadioCard({ name, value, checked, onChange, title, description, disabled }: RadioCardProps) {
+export function RadioCard({ name, value, checked, onChange, title, description, disabled, onPick }: RadioCardProps) {
   return (
     <label className={cx("nc-radiocard", checked && "is-selected")}>
-      <input type="radio" name={name} value={value} checked={checked} disabled={disabled} onChange={() => onChange(value)} />
+      <input
+        type="radio"
+        name={name}
+        value={value}
+        checked={checked}
+        disabled={disabled}
+        onChange={() => onChange(value)}
+        // detail 0 = clic generado por el teclado (flechas): no sigue.
+        onClick={onPick ? (e) => { if (e.detail > 0) onPick(value); } : undefined}
+        onKeyDown={onPick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onChange(value); onPick(value); } } : undefined}
+      />
       <span className="nc-radiocard__title nc-t-body-l-strong">{title}</span>
       {description ? <span className="nc-radiocard__desc nc-t-body-m">{description}</span> : null}
     </label>
@@ -261,14 +274,15 @@ export type RadioCardGroupProps = {
   "aria-describedby"?: string;
   invalid?: boolean;
   className?: string;
+  onPick?: (value: string) => void;
 };
 
 /** Grupo de RadioCard. Usalo dentro de un Field con group (fieldset + legend) o pasale aria-labelledby. */
-export function RadioCardGroup({ name, value, onChange, options, "aria-labelledby": labelledBy, "aria-describedby": describedBy, invalid, className }: RadioCardGroupProps) {
+export function RadioCardGroup({ name, value, onChange, options, "aria-labelledby": labelledBy, "aria-describedby": describedBy, invalid, className, onPick }: RadioCardGroupProps) {
   return (
     <div className={cx("nc-radiogroup", className)} role="radiogroup" aria-labelledby={labelledBy} aria-describedby={describedBy} aria-invalid={invalid || undefined}>
       {options.map((o) => (
-        <RadioCard key={o.value} name={name} value={o.value} title={o.title} description={o.description} checked={value === o.value} onChange={onChange} />
+        <RadioCard key={o.value} name={name} value={o.value} title={o.title} description={o.description} checked={value === o.value} onChange={onChange} onPick={onPick} />
       ))}
     </div>
   );

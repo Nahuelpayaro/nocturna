@@ -1,128 +1,102 @@
 // Diagnóstico gratuito de CCP y lista de espera: validación y cálculo puros.
-// Fuente: ventas/02-canales.md ("Cálculo" y "Las preguntas de /diagnostico") y
+// Fuente: ventas/02-canales.md ("Cálculo"), diagnostico-pasos/TEXTOS-PASOS.md (rangos) y
 // Transfers/nocturna-landing/TEXTOS-LISTA-DE-ESPERA.md. Lo usan la página y la Server Action:
 // el servidor vuelve a validar y a calcular con estas mismas funciones.
 // Sin imports a propósito: node --test lo carga directo (sintaxis TypeScript borrable).
 
 export type Moneda = "USD" | "ARS";
-export type Periodo = "mes" | "semana";
 
-/** Lo que carga el dueño, tal como viene de los campos. */
-export type DiagnosticoInput = {
-  consultas: string;
-  periodo: Periodo | string;
-  visitas: string;
-  operaciones: string;
-  comision: string;
-  moneda: Moneda | string;
-  respondeATiempo: string;
+/** Un rango de botón (diagnostico-rangos.ts): el texto que se ve y el número que usa el cálculo. */
+export type RangoCalculo = { id: string; valor: number };
+
+/** Tablas de rangos que recibe el cálculo; la página y el servidor pasan RANGOS de diagnostico-rangos.ts. */
+export type TablasRangos = {
+  consultas: RangoCalculo[];
+  visitas: RangoCalculo[];
+  operaciones: RangoCalculo[];
+  comision: Record<Moneda, RangoCalculo[]>;
+  permitirNoDecir: boolean;
 };
 
-export type CampoDiagnostico = "consultas" | "visitas" | "operaciones" | "comision" | "moneda" | "respondeATiempo";
+/** Lo que eligió el dueño en los 5 pasos: la escala y el id de cada rango. */
+export type Seleccion = {
+  respondeATiempo: number | null;
+  consultas: string | null;
+  visitas: string | null;
+  operaciones: string | null;
+  moneda: Moneda;
+  /** id del rango, o "no-decir" si eligió "prefiero no decirlo". */
+  comision: string | null;
+};
 
-/** Respuestas validadas, con las consultas ya pasadas a mes. */
+export const NO_DECIR = "no-decir";
+
+/** Respuestas para el cálculo, ya por mes. comision es null si prefirió no decirlo. */
 export type Respuestas = {
   consultasMes: number;
   visitasMes: number;
   operacionesMes: number;
-  comision: number;
+  comision: number | null;
   moneda: Moneda;
   respondeATiempo: number;
 };
 
-export type Resultado = { valorConsulta: number; expuestas: number; escala: number };
-
-// PROVISORIO: textos de error del diagnóstico, pendientes del PM.
-export const ERRORES_DIAGNOSTICO = {
-  consultas: "Escribí cuántas consultas te llegan.",
-  consultasCero: "Las consultas tienen que ser más de 0.",
-  visitas: "Escribí cuántas visitas hacen por mes.",
-  operaciones: "Escribí cuántas operaciones cierran por mes.",
-  comision: "Escribí cuánto te queda en promedio por operación.",
-  comisionCero: "El monto tiene que ser más de 0.",
-  moneda: "Elegí pesos o dólares.",
-  respondeATiempo: "Elegí cuántas respondés en menos de 5 minutos.",
-  numero: "Escribí solo números enteros.",
-} as const;
-
-// PROVISORIO: texto del control (la regla es de 02-canales, el texto todavía no).
-export const MENSAJE_CONTROL = "Revisá los números: las visitas no pueden ser más que las consultas, ni las operaciones más que las visitas.";
-
-export type ValidacionDiagnostico =
-  | { ok: true; respuestas: Respuestas }
-  | {
-      ok: false;
-      /** Errores por campo, en el orden de la página. */
-      errores: Partial<Record<CampoDiagnostico, string>>;
-      /** Mensaje del control visitas ≤ consultas y operaciones ≤ visitas, o null. */
-      control: string | null;
-      /** Campos que no cumplen el control. */
-      camposControl: CampoDiagnostico[];
-    };
-
-/** Entero ≥ 0. Acepta espacios y puntos de miles ("3.000"); rechaza decimales y signos. */
-export function parseEntero(raw: string): number | null {
-  const s = String(raw ?? "").replace(/[\s.]/g, "");
-  if (!/^\d{1,12}$/.test(s)) return null;
-  return Number(s);
-}
-
-/** Consultas por semana a consultas por mes: round(semana × 52 / 12). */
-export function semanaAMes(porSemana: number): number {
-  return Math.round((porSemana * 52) / 12);
-}
+/** Sin monto por operación, valorConsulta y escala son null. */
+export type Resultado = { valorConsulta: number | null; expuestas: number; escala: number | null };
 
 /** De cada 10 consultas, las que no se responden en menos de 5 minutos. */
 export function proporcionExpuesta(respondeATiempo: number): number {
   return (10 - respondeATiempo) / 10;
 }
 
-/** Cada 10 % de las consultas expuestas que se recuperen, por el valor de una consulta. */
+/** Cada 10 % de las consultas expuestas que se pasen a responder a tiempo, por el valor de una consulta. */
 export function escala(expuestas: number, valorConsulta: number): number {
   return (expuestas * valorConsulta) / 10;
 }
 
-export function validarDiagnostico(input: DiagnosticoInput): ValidacionDiagnostico {
-  const errores: Partial<Record<CampoDiagnostico, string>> = {};
-  const entero = (campo: CampoDiagnostico, raw: string, vacio: string): number | null => {
-    if (String(raw ?? "").trim() === "") {
-      errores[campo] = vacio;
-      return null;
-    }
-    const n = parseEntero(raw);
-    if (n === null) errores[campo] = ERRORES_DIAGNOSTICO.numero;
-    return n;
-  };
+const valorDe = (tabla: RangoCalculo[], id: unknown): number | null => (typeof id === "string" ? tabla.find((r) => r.id === id)?.valor ?? null : null);
 
-  const consultas = entero("consultas", input.consultas, ERRORES_DIAGNOSTICO.consultas);
-  if (consultas === 0) errores.consultas = ERRORES_DIAGNOSTICO.consultasCero;
-  const visitas = entero("visitas", input.visitas, ERRORES_DIAGNOSTICO.visitas);
-  const operaciones = entero("operaciones", input.operaciones, ERRORES_DIAGNOSTICO.operaciones);
-  const comision = entero("comision", input.comision, ERRORES_DIAGNOSTICO.comision);
-  if (comision === 0) errores.comision = ERRORES_DIAGNOSTICO.comisionCero;
-  const moneda = input.moneda === "USD" || input.moneda === "ARS" ? input.moneda : null;
-  if (!moneda) errores.moneda = ERRORES_DIAGNOSTICO.moneda;
-  const q5 = String(input.respondeATiempo ?? "").trim() === "" ? null : parseEntero(input.respondeATiempo);
-  if (q5 === null || q5 > 10) errores.respondeATiempo = ERRORES_DIAGNOSTICO.respondeATiempo;
-
-  if (Object.keys(errores).length || consultas === null || visitas === null || operaciones === null || comision === null || !moneda || q5 === null) {
-    return { ok: false, errores, control: null, camposControl: [] };
+/**
+ * De los botones elegidos a las respuestas del cálculo. null si falta algo o un id no existe
+ * (el servidor lo usa para no confiar en el cliente). Con botones no se puede pedir "revisá los
+ * números": si las visitas no quedan entre las operaciones y las consultas, se corrigen solo las
+ * visitas, sin avisar. Las visitas no entran en el cálculo, así que el resultado no cambia.
+ */
+export function respuestasDesdeSeleccion(sel: Seleccion, t: TablasRangos): Respuestas | null {
+  if (!sel || typeof sel !== "object") return null;
+  const q1 = sel.respondeATiempo;
+  if (typeof q1 !== "number" || !Number.isInteger(q1) || q1 < 0 || q1 > 10) return null;
+  const moneda = sel.moneda === "USD" || sel.moneda === "ARS" ? sel.moneda : null;
+  const consultas = valorDe(t.consultas, sel.consultas);
+  const visitas = valorDe(t.visitas, sel.visitas);
+  const operaciones = valorDe(t.operaciones, sel.operaciones);
+  if (!moneda || consultas === null || visitas === null || operaciones === null) return null;
+  let comision: number | null;
+  if (sel.comision === NO_DECIR) {
+    if (!t.permitirNoDecir) return null;
+    comision = null;
+  } else {
+    comision = valorDe(t.comision[moneda], sel.comision);
+    if (comision === null) return null;
   }
-
-  const consultasMes = input.periodo === "semana" ? semanaAMes(consultas) : consultas;
-  const camposControl: CampoDiagnostico[] = [];
-  if (visitas > consultasMes) camposControl.push("visitas");
-  if (operaciones > visitas) camposControl.push("operaciones");
-  if (camposControl.length) return { ok: false, errores, control: MENSAJE_CONTROL, camposControl };
-
-  return { ok: true, respuestas: { consultasMes, visitasMes: visitas, operacionesMes: operaciones, comision, moneda, respondeATiempo: q5 } };
+  const visitasMes = Math.min(Math.max(visitas, operaciones), consultas);
+  return { consultasMes: consultas, visitasMes, operacionesMes: operaciones, comision, moneda, respondeATiempo: q1 };
 }
 
 /** Cálculo de 02-canales. No hay total de dinero perdido: solo valor de una consulta y escala. */
 export function calcularDiagnostico(r: Respuestas): Resultado {
-  const valorConsulta = (r.operacionesMes * r.comision) / r.consultasMes;
   const expuestas = r.consultasMes * proporcionExpuesta(r.respondeATiempo);
+  if (r.comision === null) return { valorConsulta: null, expuestas, escala: null };
+  const valorConsulta = (r.operacionesMes * r.comision) / r.consultasMes;
   return { valorConsulta, expuestas, escala: escala(expuestas, valorConsulta) };
+}
+
+/** Con rangos el resultado es una estimación: dos cifras significativas (47.613 → 48.000, 35 → 35). */
+export function redondearDosCifras(n: number): number {
+  if (!(n > 0)) return 0;
+  if (n < 100) return Math.round(n);
+  const paso = 10 ** (Math.floor(Math.log10(n)) - 1);
+  return Math.round(n / paso) * paso;
 }
 
 /** Monto redondeado con separador de miles es-AR: "USD 3.000" o "$ 1.500.000". */

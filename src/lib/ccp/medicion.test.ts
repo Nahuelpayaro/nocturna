@@ -101,11 +101,33 @@ const base = { event: "diagnostic_start", session_id: SID, utm_source: "meta", u
 
 test("el servidor acepta un evento válido y lo normaliza", () => {
   const r = m.validarEvento(base);
-  assert.deepEqual(r, { ok: true, evento: { ...base, entry_page: null, event_id: null } });
+  assert.deepEqual(r, { ok: true, evento: { ...base, entry_page: null, event_id: null, step: null } });
   const visita = m.validarEvento({ ...base, event: "funnel_visit", entry_page: "/diagnostico" });
   assert.equal(visita.ok && visita.evento.entry_page, "/diagnostico");
   const alta = m.validarEvento({ ...base, event: "waitlist_signup", event_id: RID });
   assert.equal(alta.ok && alta.evento.event_id, RID);
+});
+
+test("diagnostic_step: el servidor lo acepta con step de 1 a 5 y lo guarda", () => {
+  const r = m.validarEvento({ ...base, event: "diagnostic_step", step: 3 });
+  assert.deepEqual(r, { ok: true, evento: { ...base, event: "diagnostic_step", entry_page: null, event_id: null, step: 3 } });
+  for (const step of [0, 6, 2.5, "3", null, undefined]) assert.equal(m.validarEvento({ ...base, event: "diagnostic_step", step }).ok, false, String(step));
+  // Los otros eventos no llevan step.
+  assert.equal(m.validarEvento({ ...base, step: 2 }).ok, false);
+  assert.equal(m.validarEvento({ ...base, step: null }).ok, true);
+});
+
+test("diagnostic_step cuenta una vez por paso y por sesión", () => {
+  const sesion = m.memoriaStorage();
+  assert.equal(m.primeraVezEnSesion(sesion, "diagnostic_step", 1), true);
+  assert.equal(m.primeraVezEnSesion(sesion, "diagnostic_step", 1), false);
+  assert.equal(m.primeraVezEnSesion(sesion, "diagnostic_step", 2), true);
+  assert.equal(m.primeraVezEnSesion(sesion, "diagnostic_start"), true);
+});
+
+test("diagnostic_step no sale al píxel: solo los 4 eventos de siempre tienen nombre en Meta", () => {
+  assert.equal(m.EVENTO_PIXEL.diagnostic_step, undefined);
+  assert.deepEqual(m.EVENTO_PIXEL, { funnel_visit: "PageView", diagnostic_start: "DiagnosticStart", diagnostic_complete: "DiagnosticComplete", waitlist_signup: "Lead" });
 });
 
 test("el servidor rechaza eventos inválidos", () => {

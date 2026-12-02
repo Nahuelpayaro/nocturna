@@ -150,9 +150,9 @@ test("marcar avisado y contar", async () => {
 
 test("los eventos van a ccp_events ignorando el repetido de la misma sesión", async () => {
   const { pg, llamadas } = postgrestFalso(() => new Response(null, { status: 201 }));
-  const evento = { event: "funnel_visit" as const, session_id: SID, entry_page: "/", event_id: null, utm_source: "meta", utm_medium: "paid", utm_campaign: "prueba", utm_content: "g9", fbclid: true, referrer: null, interno: false };
+  const evento = { event: "funnel_visit" as const, session_id: SID, entry_page: "/", event_id: null, step: null, utm_source: "meta", utm_medium: "paid", utm_campaign: "prueba", utm_content: "g9", fbclid: true, referrer: null, interno: false };
   await s.createSupabaseEventStore(pg).add(evento);
-  assert.equal(llamadas[0].url, `${URL_BASE}/rest/v1/ccp_events?on_conflict=session_id%2Cevent`);
+  assert.equal(llamadas[0].url, `${URL_BASE}/rest/v1/ccp_events?on_conflict=session_id%2Cevent%2Cstep`);
   assert.equal(llamadas[0].headers.prefer, "resolution=ignore-duplicates,return=minimal");
   assert.deepEqual(llamadas[0].body, evento);
   // Un 409 por el mismo evento de la misma sesión no es un error.
@@ -167,5 +167,5 @@ test("el conteo diario se lee de la vista ccp_daily_counts", async () => {
   const { pg, llamadas } = postgrestFalso(() => Response.json(filas));
   assert.deepEqual(await s.createSupabaseEventStore(pg).conteo(), filas);
   assert.equal(llamadas[0].method, "GET");
-  assert.equal(llamadas[0].url, `${URL_BASE}/rest/v1/ccp_daily_counts?select=day%2Cutm_content%2Cevent%2Ccount&order=day.asc%2Cutm_content.asc%2Cevent.asc`);
+  assert.equal(llamadas[0].url, `${URL_BASE}/rest/v1/ccp_daily_counts?select=day%2Cutm_content%2Cevent%2Cstep%2Ccount&order=day.asc%2Cutm_content.asc%2Cevent.asc%2Cstep.asc`);
 });

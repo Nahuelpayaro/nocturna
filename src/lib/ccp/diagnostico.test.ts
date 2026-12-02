@@ -5,15 +5,83 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 const d: typeof import("./diagnostico") = await import("./diagnostico" + ".ts");
+const rangos: typeof import("./diagnostico-rangos") = await import("./diagnostico-rangos" + ".ts");
+const { RANGOS } = rangos;
 
-const base = { consultas: "100", periodo: "mes", visitas: "80", operaciones: "2", comision: "3000", moneda: "USD", respondeATiempo: "2" } as const;
+type Sel = import("./diagnostico").Seleccion;
+const sel = (s: Partial<Sel>): Sel => ({ respondeATiempo: 5, consultas: "c2", visitas: "v3", operaciones: "o2", moneda: "USD", comision: "d2", ...s });
 
-test("ejemplo de 02-canales: 100 consultas, 2 operaciones, USD 3.000", () => {
-  const r = d.validarDiagnostico({ ...base });
-  assert.equal(r.ok, true);
-  if (!r.ok) return;
-  assert.deepEqual(r.respuestas, { consultasMes: 100, visitasMes: 80, operacionesMes: 2, comision: 3000, moneda: "USD", respondeATiempo: 2 });
-  assert.deepEqual(d.calcularDiagnostico(r.respuestas), { valorConsulta: 60, expuestas: 80, escala: 480 });
+/** Lo que se muestra: montos y cantidades redondeados a dos cifras. */
+function mostrado(s: Sel) {
+  const r = d.respuestasDesdeSeleccion(s, RANGOS);
+  assert.ok(r, "la selección tiene que ser válida");
+  const res = d.calcularDiagnostico(r);
+  const dos = (n: number | null) => (n === null ? null : d.redondearDosCifras(n));
+  return { valorConsulta: dos(res.valorConsulta), expuestas: dos(res.expuestas), escala: dos(res.escala) };
+}
+
+test("ejemplo de control 1 de TEXTOS-PASOS: USD 80, 50 consultas, USD 400 por mes", () => {
+  assert.deepEqual(mostrado(sel({ respondeATiempo: 5, consultas: "c2", operaciones: "o2", comision: "d2" })), { valorConsulta: 80, expuestas: 50, escala: 400 });
+});
+
+test("ejemplo de control 2 de TEXTOS-PASOS: unos USD 130, unas 190, unos USD 2.500 por mes", () => {
+  assert.deepEqual(mostrado(sel({ respondeATiempo: 3, consultas: "c3", visitas: "v4", operaciones: "o3", comision: "d3" })), { valorConsulta: 130, expuestas: 190, escala: 2500 });
+});
+
+test("ejemplo de control 3 de TEXTOS-PASOS: USD 35, 6 consultas, unos USD 21 por mes (acepta 1,5 operaciones)", () => {
+  const r = d.respuestasDesdeSeleccion(sel({ respondeATiempo: 8, consultas: "c1", visitas: "v1", operaciones: "o1", comision: "d1" }), RANGOS);
+  assert.equal(r?.operacionesMes, 1.5);
+  assert.deepEqual(mostrado(sel({ respondeATiempo: 8, consultas: "c1", visitas: "v1", operaciones: "o1", comision: "d1" })), { valorConsulta: 35, expuestas: 6, escala: 21 });
+});
+
+test("visitas incoherentes se corrigen sin error y sin cambiar el resultado", () => {
+  // Menos de 50 consultas con más de 120 visitas: visitas pasa a 30 (las consultas).
+  const muchas = d.respuestasDesdeSeleccion(sel({ consultas: "c1", visitas: "v5", operaciones: "o2" }), RANGOS);
+  assert.equal(muchas?.visitasMes, 30);
+  // 6 a 10 operaciones con menos de 10 visitas: visitas sube a 8 (las operaciones), las operaciones no se tocan.
+  const pocas = d.respuestasDesdeSeleccion(sel({ consultas: "c3", visitas: "v1", operaciones: "o3" }), RANGOS);
+  assert.equal(pocas?.visitasMes, 8);
+  assert.equal(pocas?.operacionesMes, 8);
+  assert.deepEqual(mostrado(sel({ respondeATiempo: 3, consultas: "c3", visitas: "v1", operaciones: "o3", comision: "d3" })), mostrado(sel({ respondeATiempo: 3, consultas: "c3", visitas: "v4", operaciones: "o3", comision: "d3" })));
+});
+
+test("prefiero no decirlo: sin monto, solo las consultas que se responden tarde", () => {
+  const r = d.respuestasDesdeSeleccion(sel({ comision: "no-decir" }), RANGOS);
+  assert.equal(r?.comision, null);
+  assert.ok(r);
+  assert.deepEqual(d.calcularDiagnostico(r), { valorConsulta: null, expuestas: 50, escala: null });
+  assert.equal(d.respuestasDesdeSeleccion(sel({ comision: "no-decir" }), { ...RANGOS, permitirNoDecir: false }), null);
+});
+
+test("selecciones inválidas: rango que no existe, moneda cruzada, pregunta 1 fuera de 0 a 10", () => {
+  assert.equal(d.respuestasDesdeSeleccion(sel({ consultas: "x" }), RANGOS), null);
+  assert.equal(d.respuestasDesdeSeleccion(sel({ moneda: "ARS", comision: "d2" }), RANGOS), null);
+  assert.equal(d.respuestasDesdeSeleccion(sel({ respondeATiempo: 11 }), RANGOS), null);
+  assert.equal(d.respuestasDesdeSeleccion(sel({ respondeATiempo: 2.5 }), RANGOS), null);
+  assert.equal(d.respuestasDesdeSeleccion(sel({ respondeATiempo: null }), RANGOS), null);
+  assert.equal(d.respuestasDesdeSeleccion(sel({ comision: null }), RANGOS), null);
+  assert.equal(d.respuestasDesdeSeleccion({} as Sel, RANGOS), null);
+});
+
+test("pesos: usa el valor del rango en pesos", () => {
+  const r = d.respuestasDesdeSeleccion(sel({ moneda: "ARS", comision: "p2" }), RANGOS);
+  assert.equal(r?.comision, 2_000_000);
+  assert.equal(r?.moneda, "ARS");
+});
+
+test("si responde a tiempo 10 de 10, no hay consultas expuestas", () => {
+  assert.deepEqual(mostrado(sel({ respondeATiempo: 10 })), { valorConsulta: 80, expuestas: 0, escala: 0 });
+});
+
+test("redondeo a dos cifras", () => {
+  assert.equal(d.redondearDosCifras(47_613), 48_000);
+  assert.equal(d.redondearDosCifras(130.9), 130);
+  assert.equal(d.redondearDosCifras(2520.4), 2500);
+  assert.equal(d.redondearDosCifras(192.5), 190);
+  assert.equal(d.redondearDosCifras(35), 35);
+  assert.equal(d.redondearDosCifras(6.4), 6);
+  assert.equal(d.redondearDosCifras(0), 0);
+  assert.equal(d.redondearDosCifras(1_745_454.5), 1_700_000);
 });
 
 test("la escala con 75 consultas expuestas es USD 450 (02-canales)", () => {
@@ -21,72 +89,11 @@ test("la escala con 75 consultas expuestas es USD 450 (02-canales)", () => {
   assert.equal(d.escala(75, 60), 450);
 });
 
-test("consultas por semana se pasan a mes: round(semana × 52 / 12)", () => {
-  assert.equal(d.semanaAMes(10), 43);
-  const r = d.validarDiagnostico({ ...base, consultas: "10", periodo: "semana", visitas: "40", operaciones: "1" });
-  assert.equal(r.ok, true);
-  if (r.ok) assert.equal(r.respuestas.consultasMes, 43);
-});
-
-test("si responde a tiempo 10 de 10, no hay consultas expuestas", () => {
-  const r = d.validarDiagnostico({ ...base, respondeATiempo: "10" });
-  assert.equal(r.ok, true);
-  if (!r.ok) return;
-  assert.deepEqual(d.calcularDiagnostico(r.respuestas), { valorConsulta: 60, expuestas: 0, escala: 0 });
-});
-
-test("visitas > consultas pide revisar y no calcula", () => {
-  const r = d.validarDiagnostico({ ...base, visitas: "120" });
-  assert.equal(r.ok, false);
-  if (r.ok) return;
-  assert.equal(r.control, d.MENSAJE_CONTROL);
-  assert.deepEqual(r.errores, {});
-  assert.deepEqual(r.camposControl, ["visitas"]);
-});
-
-test("operaciones > visitas pide revisar", () => {
-  const r = d.validarDiagnostico({ ...base, operaciones: "90" });
-  assert.equal(r.ok, false);
-  if (r.ok) return;
-  assert.equal(r.control, d.MENSAJE_CONTROL);
-  assert.deepEqual(r.camposControl, ["operaciones"]);
-});
-
-test("el control compara con las consultas ya pasadas a mes", () => {
-  // 10 por semana son 43 por mes: 40 visitas está bien, 50 no.
-  assert.equal(d.validarDiagnostico({ ...base, consultas: "10", periodo: "semana", visitas: "40" }).ok, true);
-  assert.equal(d.validarDiagnostico({ ...base, consultas: "10", periodo: "semana", visitas: "50" }).ok, false);
-});
-
-test("consultas = 0 es un error del campo", () => {
-  const r = d.validarDiagnostico({ ...base, consultas: "0", visitas: "0", operaciones: "0" });
-  assert.equal(r.ok, false);
-  if (r.ok) return;
-  assert.equal(r.errores.consultas, d.ERRORES_DIAGNOSTICO.consultasCero);
-  assert.equal(r.control, null);
-});
-
-test("campos vacíos: un error por campo, en el orden de la página", () => {
-  const r = d.validarDiagnostico({ consultas: "", periodo: "mes", visitas: " ", operaciones: "", comision: "", moneda: "", respondeATiempo: "" });
-  assert.equal(r.ok, false);
-  if (r.ok) return;
-  assert.deepEqual(Object.keys(r.errores), ["consultas", "visitas", "operaciones", "comision", "moneda", "respondeATiempo"]);
-  assert.equal(r.errores.consultas, d.ERRORES_DIAGNOSTICO.consultas);
-  assert.equal(r.errores.moneda, d.ERRORES_DIAGNOSTICO.moneda);
-  assert.equal(r.control, null);
-});
-
-test("números: enteros ≥ 0, se aceptan puntos de miles; comisión > 0", () => {
-  assert.equal(d.parseEntero("3.000"), 3000);
-  assert.equal(d.parseEntero(" 1 500 "), 1500);
-  assert.equal(d.parseEntero("2,5"), null);
-  assert.equal(d.parseEntero("-3"), null);
-  assert.equal(d.parseEntero("abc"), null);
-  const r = d.validarDiagnostico({ ...base, comision: "0", respondeATiempo: "11" });
-  assert.equal(r.ok, false);
-  if (r.ok) return;
-  assert.equal(r.errores.comision, d.ERRORES_DIAGNOSTICO.comisionCero);
-  assert.equal(r.errores.respondeATiempo, d.ERRORES_DIAGNOSTICO.respondeATiempo);
+test("el archivo de rangos: ids únicos, valores > 0 y la constante de \"prefiero no decirlo\" encendida en la prueba", () => {
+  const todos = [...RANGOS.consultas, ...RANGOS.visitas, ...RANGOS.operaciones, ...RANGOS.comision.ARS, ...RANGOS.comision.USD];
+  assert.equal(new Set(todos.map((r) => r.id)).size, todos.length);
+  assert.ok(todos.every((r) => r.valor > 0 && r.texto.length > 0));
+  assert.equal(rangos.MOSTRAR_PREFIERO_NO_DECIRLO, true);
 });
 
 test("montos con formato es-AR y la moneda elegida", () => {
