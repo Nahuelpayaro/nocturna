@@ -2,14 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, Inter, Space_Mono, Unbounded } from "next/font/google";
 import "./globals.css";
 import { Preloader } from "@/components/Preloader";
-import { isConfigured, siteConfig } from "@/lib/site-config";
-
-// Absolute base for resolving OG/Twitter image URLs. Uses the real domain once
-// it's set in siteConfig; until then a placeholder keeps share previews working.
-// TODO: this resolves automatically when siteConfig.domain is filled in.
-const siteUrl = isConfigured(siteConfig.domain)
-  ? `https://${siteConfig.domain}`
-  : "https://nocturna.studio";
+import { isConfigured, siteConfig, siteUrl } from "@/lib/site-config";
 
 // Structured data for local SEO (helps Google understand the business and
 // surface it for local searches / Google Maps).

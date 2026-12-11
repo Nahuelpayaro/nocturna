@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { motion, useMotionValue, useReducedMotion, useSpring } from "motion/react";
 
 type MagneticProps = {
@@ -19,19 +19,16 @@ type MagneticProps = {
 export function Magnetic({ children, className, strength = 0.35 }: MagneticProps) {
   const reduce = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
-  const [enabled, setEnabled] = useState(false);
 
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const springX = useSpring(x, { stiffness: 200, damping: 18 });
   const springY = useSpring(y, { stiffness: 200, damping: 18 });
 
-  useEffect(() => {
-    setEnabled(!reduce && window.matchMedia("(pointer: fine)").matches);
-  }, [reduce]);
-
   function handleMove(event: React.PointerEvent<HTMLDivElement>) {
-    if (!enabled) return;
+    // Checked on each move (handlers only run in the browser), so no state or
+    // effect is needed to know whether the pointer is fine.
+    if (reduce || !window.matchMedia("(pointer: fine)").matches) return;
     const el = ref.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
