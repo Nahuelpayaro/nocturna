@@ -26,6 +26,21 @@ export function isConfigured(value: string): boolean {
 }
 
 /**
+ * Public URL the site is served from while there is no own domain: the Vercel
+ * production deployment. Replace it here (or fill in `siteConfig.domain`) when
+ * the own domain exists.
+ */
+export const FALLBACK_SITE_URL = "https://nocturna-six.vercel.app";
+
+/**
+ * Absolute base for every URL the site builds about itself (Open Graph and
+ * Twitter images, canonical, structured data). The only place that decides it.
+ */
+export const siteUrl: string = isConfigured(siteConfig.domain)
+  ? `https://${siteConfig.domain}`
+  : FALLBACK_SITE_URL;
+
+/**
  * Builds the wa.me deep link with the pre-loaded message.
  * Returns `null` while the number is still a TODO so callers can disable the CTA.
  */
